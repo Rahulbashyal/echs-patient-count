@@ -7,6 +7,7 @@ use App\Models\CountEntry;
 use App\Models\DailyReport;
 use App\Models\Notification;
 use App\Models\User;
+use App\Support\DiseaseType;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -89,6 +90,88 @@ class PanelTest extends TestCase
             ->assertSee('Patients treated today')
             ->assertSee('Medical Officer One')
             ->assertSee("Submit today's count", false);
+    }
+
+    public function test_panel_renders_every_disease_option_and_refer_checkbox(): void
+    {
+        $response = $this->actingAs($this->staff)->get(route('panel'))->assertOk();
+
+        foreach (DiseaseType::OPTIONS as $disease) {
+            $response->assertSee($disease);
+        }
+
+        $response->assertSee('name="disease"', false)
+            ->assertSee('name="referred"', false)
+            ->assertSee('counts as a patient too');
+        $this->assertCount(21, DiseaseType::OPTIONS);
+    }
+
+    public function test_increment_records_disease_and_referred_patient_counts_as_a_patient(): void
+    {
+        $this->actingAs($this->staff);
+
+        $this->post(route('panel.entry'), [
+            'action' => 'increment',
+            'disease' => 'DM',
+        ])->assertRedirect();
+
+        $this->post(route('panel.entry'), [
+            'action' => 'increment',
+            'disease' => 'HTN',
+            'referred' => '1',
+        ])->assertRedirect();
+
+        $this->post(route('panel.entry'), [
+            'action' => 'increment',
+            'disease' => 'HTN',
+            'referred' => 1,
+        ])->assertRedirect();
+
+        $report = $this->report();
+        $this->assertSame(3, $report->total);
+
+        $entries = CountEntry::query()->where('daily_report_id', $report->id)->orderBy('id')->get();
+        $this->assertSame(['DM', 'HTN', 'HTN'], $entries->pluck('disease')->all());
+        $this->assertSame([false, true, true], $entries->pluck('is_referred')->all());
+    }
+
+    public function test_panel_shows_todays_disease_and_referred_breakdown(): void
+    {
+        $this->actingAs($this->staff);
+
+        $this->post(route('panel.entry'), ['action' => 'increment', 'disease' => 'DM']);
+        $this->post(route('panel.entry'), ['action' => 'increment', 'disease' => 'DM']);
+        $this->post(route('panel.entry'), ['action' => 'increment', 'disease' => 'TB', 'referred' => '1']);
+
+        $this->get(route('panel'))
+            ->assertOk()
+            ->assertSee('Today by disease')
+            ->assertSee('DM')
+            ->assertSee('TB')
+            ->assertSee('1 referred');
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.reports.daily', ['date' => '2026-03-10']))
+            ->assertOk()
+            ->assertSee('By disease')
+            ->assertSee('referred (counted as patients)');
+
+        $csv = $this->get(route('admin.reports.daily.csv', ['date' => '2026-03-10']));
+        $csv->assertOk()->assertDownload('echs-daily-2026-03-10.csv');
+        $content = $csv->streamedContent();
+        $this->assertStringContainsString('Disease,Patients', $content);
+        $this->assertStringContainsString('DM,2', $content);
+        $this->assertStringContainsString('TB,1', $content);
+        $this->assertStringContainsString('"Referred (counted as patients)",1', $content);
+    }
+
+    public function test_increment_rejects_unknown_disease(): void
+    {
+        $this->actingAs($this->staff)
+            ->post(route('panel.entry'), ['action' => 'increment', 'disease' => 'Not a disease'])
+            ->assertSessionHasErrors('disease');
+
+        $this->assertSame(0, DailyReport::query()->count());
     }
 
     public function test_submitting_locks_the_day_and_notifies_admins(): void

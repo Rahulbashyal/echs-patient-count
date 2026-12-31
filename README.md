@@ -35,8 +35,14 @@ from **Users**.
   `not_submitted` (submitted and absent days stay locked); it stays open until the admin turns it
   off. Turning it off closes the day on the spot: staff with entries are submitted, everyone else
   is marked `not_submitted`.
-- Staff tap **+** for each patient treated (every tap is recorded as a ledger entry). Mistakes can be
-  corrected with **Set total** (stored as a manual correction).
+- Staff pick a **disease type** from the dropdown (DM, HTN, Cad and Cardiac Diseases, CKD and Renal
+  Diseases, BPH and URO Genital Diseases, Cancer, Surgical Diseases, Ortho Cases, Gyn Disease, Resp
+  Disease, Infectious Disease, Eye Diseases, Psychiatric Disorders, SHT, Neurology, Pediatrics, Skin,
+  ENT, Others, Covid-19, TB) and tap **Add patient** for each patient treated (every tap is recorded
+  as a ledger entry tagged with that disease). Tick **Referred patient** to mark a referral — referred
+  patients still count as a patient too. Mistakes can be corrected with **Set total** (stored as a
+  manual correction). Today's disease and referral breakdown appears on the staff panel and in the
+  admin daily report (including CSV).
 - **Submit today's count** before 17:30 → status `submitted`, locked, admin notified immediately.
 - **Need more time** (visible before submitting) → status `extended`: the panel stays open past 17:30
   and only the admin can close that day or mark the staff member absent.
@@ -94,7 +100,7 @@ Scheduled commands (registered in `routes/console.php`, timezone `Asia/Kathmandu
 php artisan test
 ```
 
-79 feature tests cover auth/roles, the staff panel, the admin counter switch, admin closing/absent
+83 feature tests cover auth/roles, the staff panel, the admin counter switch, admin closing/absent
 flows, auto-close, holidays, weekly aggregation/notifications, user management, CSV exports, the
 cron endpoint, and that every page renders.
 
