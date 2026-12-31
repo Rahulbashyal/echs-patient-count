@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\CountEntry;
 use App\Models\CounterSwitch;
 use App\Models\DailyReport;
 use App\Models\Notification;
 use App\Models\User;
+use App\Support\DiseaseType;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use DomainException;
@@ -100,13 +102,54 @@ class CountService
             && $now->lessThan(Workday::closesAt($now));
     }
 
-    public function addDelta(User $user, int $delta, ?string $note = null, ?User $actor = null): DailyReport
-    {
+    public function addDelta(
+        User $user,
+        int $delta,
+        ?string $note = null,
+        ?User $actor = null,
+        ?string $disease = null,
+        bool $isReferred = false,
+    ): DailyReport {
         if ($delta === 0) {
             throw new DomainException('Enter a number different from the current count.');
         }
 
-        return $this->mutate($user, $delta, $note, $actor);
+        return $this->mutate($user, $delta, $note, $actor, $disease, $isReferred);
+    }
+
+    /**
+     * @return array{diseases: array<string, int>, referred: int}
+     */
+    public function diseaseBreakdown(CarbonImmutable $day, ?User $user = null): array
+    {
+        $entries = CountEntry::query()
+            ->whereHas('dailyReport', function (Builder $query) use ($day, $user) {
+                $query->whereDate('work_date', $day->toDateString());
+
+                if ($user !== null) {
+                    $query->where('user_id', $user->id);
+                }
+            })
+            ->where('delta', '>', 0)
+            ->get(['disease', 'is_referred', 'delta']);
+
+        $diseases = array_fill_keys(DiseaseType::OPTIONS, 0);
+        $referred = 0;
+
+        foreach ($entries as $entry) {
+            if ($entry->disease !== null && array_key_exists($entry->disease, $diseases)) {
+                $diseases[$entry->disease] += $entry->delta;
+            }
+
+            if ($entry->is_referred) {
+                $referred += $entry->delta;
+            }
+        }
+
+        return [
+            'diseases' => array_filter($diseases, fn (int $count) => $count > 0),
+            'referred' => $referred,
+        ];
     }
 
     public function setTotal(User $user, int $total, ?string $note = null, ?User $actor = null): DailyReport
@@ -555,13 +598,20 @@ class CountService
             'counts' => $counts,
             'total' => $total,
             'departments' => $departments,
+            'breakdown' => $this->diseaseBreakdown($day),
             'staffCount' => count($cards),
         ];
     }
 
-    private function mutate(User $user, int $delta, ?string $note, ?User $actor): DailyReport
-    {
-        return DB::transaction(function () use ($user, $delta, $note, $actor) {
+    private function mutate(
+        User $user,
+        int $delta,
+        ?string $note,
+        ?User $actor,
+        ?string $disease = null,
+        bool $isReferred = false,
+    ): DailyReport {
+        return DB::transaction(function () use ($user, $delta, $note, $actor, $disease, $isReferred) {
             $report = $this->ensureReport($user);
 
             if ($report === null) {
@@ -582,6 +632,8 @@ class CountService
 
             $report->entries()->create([
                 'delta' => $delta,
+                'disease' => $delta > 0 ? $disease : null,
+                'is_referred' => $delta > 0 && $isReferred,
                 'note' => $note,
                 'created_by' => $actor?->id ?? $user->id,
             ]);
