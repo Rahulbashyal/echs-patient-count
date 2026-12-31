@@ -10,6 +10,8 @@ class CountEntry extends Model
     protected $fillable = [
         'daily_report_id',
         'delta',
+        'disease',
+        'is_referred',
         'note',
         'created_by',
     ];
@@ -18,6 +20,7 @@ class CountEntry extends Model
     {
         return [
             'delta' => 'integer',
+            'is_referred' => 'boolean',
         ];
     }
 
