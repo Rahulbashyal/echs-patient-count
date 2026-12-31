@@ -75,6 +75,17 @@ class ReportController extends Controller
             fputcsv($handle, [$department, $total]);
         }
 
+        if (! empty($overview['breakdown']['diseases'])) {
+            fputcsv($handle, []);
+            fputcsv($handle, ['Disease', 'Patients']);
+
+            foreach ($overview['breakdown']['diseases'] as $disease => $total) {
+                fputcsv($handle, [$disease, $total]);
+            }
+
+            fputcsv($handle, ['Referred (counted as patients)', $overview['breakdown']['referred']]);
+        }
+
         rewind($handle);
         $csv = (string) stream_get_contents($handle);
         fclose($handle);

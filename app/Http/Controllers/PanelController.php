@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\DailyReport;
 use App\Services\CountService;
 use App\Services\Workday;
+use App\Support\DiseaseType;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class PanelController extends Controller
@@ -54,6 +56,7 @@ class PanelController extends Controller
             'canEdit' => $canEdit,
             'manualOpen' => $override !== null && $override->is_open,
             'history' => $history,
+            'breakdown' => $this->counts->diseaseBreakdown($today, $user),
         ]);
     }
 
@@ -62,13 +65,22 @@ class PanelController extends Controller
         $validated = $request->validate([
             'action' => ['required', 'in:increment,decrement,set'],
             'value' => ['nullable', 'integer', 'min:0', 'max:100000', 'required_if:action,set'],
+            'disease' => ['nullable', 'string', Rule::in(DiseaseType::OPTIONS)],
+            'referred' => ['nullable', 'boolean'],
         ]);
 
         $user = $request->user();
 
         try {
             match ($validated['action']) {
-                'increment' => $this->counts->addDelta($user, 1, null, $user),
+                'increment' => $this->counts->addDelta(
+                    $user,
+                    1,
+                    null,
+                    $user,
+                    $validated['disease'] ?? null,
+                    (bool) ($validated['referred'] ?? false),
+                ),
                 'decrement' => $this->counts->addDelta($user, -1, null, $user),
                 'set' => $this->counts->setTotal($user, (int) $validated['value'], null, $user),
             };
