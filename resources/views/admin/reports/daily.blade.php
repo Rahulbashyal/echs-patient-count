@@ -95,6 +95,27 @@
         </div>
     @endif
 
+    @if (! empty($overview['breakdown']['diseases']))
+        <section class="card print-plain mt-4 p-4 sm:p-5">
+            <div class="flex items-center justify-between px-1">
+                <h2 class="text-base font-semibold tracking-tight">By disease</h2>
+                @if ($overview['breakdown']['referred'] > 0)
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-sun-soft px-3 py-1 text-xs font-semibold text-pine-900">
+                        {{ $overview['breakdown']['referred'] }} referred (counted as patients)
+                    </span>
+                @endif
+            </div>
+            <ul class="mt-2 divide-y divide-ink/5">
+                @foreach ($overview['breakdown']['diseases'] as $name => $count)
+                    <li class="flex items-center justify-between gap-3 px-1 py-2.5 text-sm">
+                        <span class="min-w-0 truncate font-medium">{{ $name }}</span>
+                        <span class="num shrink-0 text-lg font-semibold">{{ $count }}</span>
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
+
     <section class="card print-plain mt-4 p-4 sm:p-5">
         <div class="flex items-center justify-between px-1">
             <h2 class="text-base font-semibold tracking-tight">Staff ledger</h2>

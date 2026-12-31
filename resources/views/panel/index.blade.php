@@ -58,25 +58,36 @@
                             </div>
 
                             @if ($canEdit)
-                                <div class="grid grid-cols-[1fr_2fr] gap-2.5">
-                                    <form method="POST" action="{{ route('panel.entry') }}">
-                                        @csrf
-                                        <input type="hidden" name="action" value="decrement">
-                                        <button type="submit" data-haptic aria-label="Decrease by one" @disabled($total === 0)
+                                <form method="POST" action="{{ route('panel.entry') }}">
+                                    @csrf
+                                    <div class="space-y-3 text-left">
+                                        <div>
+                                            <label for="disease" class="block text-[11px] font-semibold tracking-[0.12em] text-pine-200/80 uppercase">Disease type</label>
+                                            <select id="disease" name="disease" required
+                                                    class="mt-1.5 block w-full rounded-2xl border-0 bg-white/95 px-4 py-3 text-base font-medium text-ink ring-1 ring-inset ring-white/15 transition focus:bg-white focus:ring-2 focus:ring-sun focus:outline-none">
+                                                <option value="" disabled @selected(old('disease') === null)>Select disease type</option>
+                                                @foreach (\App\Support\DiseaseType::OPTIONS as $option)
+                                                    <option value="{{ $option }}" @selected(old('disease') === $option)>{{ $option }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <label class="flex cursor-pointer items-center gap-2.5 rounded-2xl bg-white/[0.06] px-4 py-3 text-sm font-medium text-pine-100 ring-1 ring-inset ring-white/10">
+                                            <input type="checkbox" name="referred" value="1" class="h-4 w-4 shrink-0 rounded accent-sun" @checked(old('referred'))>
+                                            <span>Referred patient <span class="text-pine-200/70">(counts as a patient too)</span></span>
+                                        </label>
+                                    </div>
+                                    <div class="mt-3 grid grid-cols-[1fr_2fr] gap-2.5">
+                                        <button type="submit" name="action" value="decrement" data-haptic aria-label="Decrease by one" @disabled($total === 0)
                                                 class="flex h-16 w-full items-center justify-center rounded-2xl bg-white/10 text-white ring-1 ring-white/15 ring-inset transition hover:bg-white/15 active:scale-95 disabled:opacity-30">
                                             <x-icon name="minus" class="h-6 w-6" />
                                         </button>
-                                    </form>
-                                    <form method="POST" action="{{ route('panel.entry') }}">
-                                        @csrf
-                                        <input type="hidden" name="action" value="increment">
-                                        <button type="submit" data-haptic aria-label="Increase by one"
+                                        <button type="submit" name="action" value="increment" data-haptic aria-label="Increase by one"
                                                 class="flex h-16 w-full items-center justify-center gap-2 rounded-2xl bg-sun text-base font-semibold text-pine-950 shadow-lg shadow-black/20 transition hover:brightness-105 active:scale-95">
                                             <x-icon name="plus" class="h-6 w-6" />
                                             Add patient
                                         </button>
-                                    </form>
-                                </div>
+                                    </div>
+                                </form>
                             @else
                                 <p class="text-center text-xs text-pine-200/70">{{ $total === 1 ? '1 patient counted' : $total.' patients counted' }}</p>
                             @endif
@@ -156,6 +167,27 @@
                     </span>
                     <p class="pt-1.5 text-sm leading-relaxed text-ink-soft">{{ $notice[1] }}</p>
                 </section>
+
+                @if (! empty($breakdown['diseases']))
+                    <section class="card mt-3 p-4 sm:p-5">
+                        <div class="flex items-center justify-between gap-3 px-1">
+                            <h2 class="text-base font-semibold tracking-tight">Today by disease</h2>
+                            @if ($breakdown['referred'] > 0)
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-sun-soft px-3 py-1 text-xs font-semibold text-pine-900">
+                                    {{ $breakdown['referred'] }} referred
+                                </span>
+                            @endif
+                        </div>
+                        <ul class="mt-2 divide-y divide-ink/5">
+                            @foreach ($breakdown['diseases'] as $name => $count)
+                                <li class="flex items-center justify-between gap-3 px-1 py-2.5 text-sm">
+                                    <span class="min-w-0 truncate font-medium">{{ $name }}</span>
+                                    <span class="num shrink-0 text-lg font-semibold">{{ $count }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </section>
+                @endif
             </div>
 
             <section class="card p-4 sm:p-5 lg:col-span-5">
